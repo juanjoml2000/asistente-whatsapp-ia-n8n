@@ -1,0 +1,17 @@
+# Docker data directories
+n8n_data/
+evolution_data/
+postgres_data/
+
+# Environment variables
+.env
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Optional: exclude logs and images
+*.log
+*.png
+*.jpg
+*.jpeg

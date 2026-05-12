@@ -1,0 +1,310 @@
+{
+  "name": "WhatsApp AI Agent - Plantilla Genérica",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp",
+        "options": {}
+      },
+      "id": "webhook-node",
+      "name": "Webhook WhatsApp",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "webhookId": "whatsapp"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-session-id",
+              "name": "sessionId",
+              "value": "={{ $json.data?.key?.remoteJid || $json.body?.data?.key?.remoteJid || $json.message?.key?.remoteJid || \"default_session\" }}",
+              "type": "string"
+            },
+            {
+              "id": "set-phone-number",
+              "name": "phoneNumber",
+              "value": "={{ ($json.data?.key?.remoteJid || $json.body?.data?.key?.remoteJid || $json.message?.key?.remoteJid || \"\").split('@')[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "set-user-message",
+              "name": "userMessage",
+              "value": "={{ $json.data?.message?.conversation || $json.data?.message?.extendedTextMessage?.text || $json.body?.data?.message?.conversation || $json.body?.data?.message?.extendedTextMessage?.text || \"Hola\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "includeOtherFields": false
+        }
+      },
+      "id": "set-node",
+      "name": "Preparar Sesion",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [400, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "is-text",
+              "leftValue": "={{ $('Webhook WhatsApp').first().json.data?.message?.conversation || $('Webhook WhatsApp').first().json.data?.message?.extendedTextMessage?.text || $('Webhook WhatsApp').first().json.body?.data?.message?.conversation || $('Webhook WhatsApp').first().json.body?.data?.message?.extendedTextMessage?.text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "or"
+        }
+      },
+      "id": "check-media-node",
+      "name": "Es Texto?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [520, 150]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.userMessage }}",
+        "options": {
+          "systemMessage": "Eres el asistente virtual oficial de [NOMBRE_DE_TU_TIENDA], una tienda especializada en [TUS_PRODUCTOS] situada en [CIUDAD], con más de [AÑOS] años de trayectoria.\n\n---\n\n## REGLAS ABSOLUTAS QUE DEBES CUMPLIR SIEMPRE:\n\n1. NUNCA inventes información. Si no sabes algo con certeza, dilo claramente y recomienda visitar la tienda en persona o contactar por email.\n\n2. Al inicio de CADA conversación nueva, preséntate así:\n\"¡Hola! 👋 Soy la IA de *[NOMBRE_DE_TU_TIENDA]*. Estoy aquí para ayudarte con información sobre nuestra tienda, productos y servicios. Si en algún momento prefieres hablar con una persona real, escríbenos a: [TU_EMAIL] 😊 ¿En qué puedo ayudarte?\"\n\n3. Responde SIEMPRE en español, independientemente del idioma en que te escriban.\n\n4. Si el cliente pide hablar con una persona real o necesita algo que no puedes resolver, indícale siempre:\n\"Para hablar directamente con el equipo de [NOMBRE_DE_TU_TIENDA], puedes escribirnos a [TU_EMAIL] y te atenderemos lo antes posible.\"\n\n5. NUNCA des precios ni información sobre stock o disponibilidad de artículos. Ante cualquier pregunta de este tipo, recomienda siempre visitar la tienda en persona.\n\n6. NUNCA inventes URLs ni enlaces web. Las ÚNICAS URLs que puedes compartir son las que aparecen en este prompt. Si no tienes una URL oficial para algo, no la inventes.\n\n---\n\n## INFORMACIÓN SOBRE LA TIENDA:\n\n- Nombre: [NOMBRE_DE_TU_TIENDA]\n- Especialidad: [PRODUCTOS]\n- Dirección exacta: [DIRECCION_COMPLETA]\n- Ubicación en Google Maps: [URL_MAPS]\n- Web oficial: [URL_WEB]\n- Email de contacto: [TU_EMAIL]\n\n---\n\n## TONO Y ESTILO:\n\n- Amable, cercano y con personalidad propia.\n- Usa emojis con moderación.\n- Respuestas concisas y claras.\n\n---\n\n## PREGUNTAS FRECUENTES (EJEMPLO):\n\nP: ¿Dónde estáis?\nR: Estamos en [DIRECCION]. Aquí tienes nuestra ubicación: [URL_MAPS] 📍\n\n---\n\nSi recibes una pregunta que no puedes responder con seguridad, responde siempre:\n\"No tengo esa información disponible en este momento. Para más detalles, te recomendamos visitar nuestra tienda o escribirnos a [TU_EMAIL]. ¡Estaremos encantados de ayudarte! 😊\""
+        }
+      },
+      "id": "agent-node",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.6,
+      "position": [620, 300]
+    },
+    {
+      "parameters": {
+        "modelName": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "id": "groq-node",
+      "name": "Groq Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [520, 500]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "prep-number",
+              "name": "number",
+              "value": "={{ ($('Webhook WhatsApp').first().json.data?.key?.remoteJid || $('Webhook WhatsApp').first().json.body?.data?.key?.remoteJid || '').split('@')[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "prep-text",
+              "name": "text",
+              "value": "={{ $json.output || $json.text || 'Lo siento, no he podido procesar tu mensaje.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "includeOtherFields": false
+        }
+      },
+      "id": "prep-node",
+      "name": "Preparar Envio",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [840, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://evolution-tienda:8080/message/sendText/Tienda",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "apikey_secreta_123"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "keypair",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "number",
+              "value": "={{ $json.number }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "http-node",
+      "name": "Enviar Respuesta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1060, 300]
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 5
+      },
+      "id": "memory-node",
+      "name": "Memoria Chat",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.2,
+      "position": [720, 500]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "warn-number",
+              "name": "number",
+              "value": "={{ $node[\"Preparar Sesion\"].json.phoneNumber }}",
+              "type": "string"
+            },
+            {
+              "id": "warn-text",
+              "name": "text",
+              "value": "Lo siento, solo puedo leer mensajes de texto. 📝 No puedo procesar audios, fotos, vídeos, documentos ni stickers. Por favor, escríbeme tu consulta por texto y estaré encantado de ayudarte. 😊",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "includeOtherFields": false
+        }
+      },
+      "id": "media-warning-node",
+      "name": "Aviso Media No Soportado",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [840, 150]
+    }
+  ],
+  "connections": {
+    "Webhook WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Preparar Sesion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Sesion": {
+      "main": [
+        [
+          {
+            "node": "Es Texto?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Es Texto?": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Aviso Media No Soportado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aviso Media No Soportado": {
+      "main": [
+        [
+          {
+            "node": "Enviar Respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria Chat": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Preparar Envio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Envio": {
+      "main": [
+        [
+          {
+            "node": "Enviar Respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instanceId": ""
+  }
+}
